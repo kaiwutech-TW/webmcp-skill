@@ -7,10 +7,13 @@
  * Error text is treated as untrusted too: an exception message can echo a server
  * response or a record someone typed, so it goes back clipped and fenced in
  * `error.detail`, never as the envelope's own message.
+ * The wrapped execute never rejects. That matters more under the 2026-12 spec: a tool that
+ * rejects hands its raw `message` (and a clone of the thrown value) to the caller as a
+ * ToolExecutionError — unfenced, and across origins if the tool is exposed to any.
  * Wire your own activity log where marked. MIT.
  */
 import type { WebMcpTool, WebMcpToolResult } from "./model-context.ts";
-import { textResult } from "./model-context.ts";
+import { TEXT_RESULT_SCHEMA, textResult } from "./model-context.ts";
 import { fenceUntrusted, neutralizeText } from "./quarantine.ts";
 import { validateArgs } from "./validate.ts";
 
@@ -32,8 +35,8 @@ export const refuse = (code: string, message: string, hint: string): never => {
   throw new ToolRefusal(code, message, hint);
 };
 
-/** Bounded output. Earlier Chrome guidance was ~1500 chars (current docs give no number);
- *  4000 has held up for data-heavy tools — tune down for chatty ones. */
+/** Bounded output. Chrome's security guidance recommends 1.5K chars per tool output; 4000
+ *  has held up for our data-heavy tools with ChatGPT's agent — start lower for chatty ones. */
 const OUTPUT_BUDGET = 4000;
 /** Raw error text is rarely useful past a few hundred chars (HTML error pages...). */
 const ERROR_DETAIL_BUDGET = 500;
@@ -62,6 +65,9 @@ export function withGuardrails(tool: WebMcpTool): WebMcpTool {
   return {
     ...tool,
     ...(inputSchema ? { inputSchema } : {}),
+    // Every path below returns the text envelope (results, refusals, failures), so that is
+    // the schema to declare — agents may reject output that does not match outputSchema.
+    outputSchema: TEXT_RESULT_SCHEMA,
     async execute(args, options): Promise<WebMcpToolResult> {
       // → hook your activity log here (tool.name, args summary, status pending)
       const fail = (code: string, message: string, hint: string): WebMcpToolResult =>
@@ -82,7 +88,7 @@ export function withGuardrails(tool: WebMcpTool): WebMcpTool {
         let text = out.content.map((c) => c.text).join("\n");
         if (text.length > OUTPUT_BUDGET)
           text = `${text.slice(0, OUTPUT_BUDGET)}\n[trimmed ${text.length - OUTPUT_BUDGET} chars to fit the tool-output budget — ask a narrower question]`;
-        if (tool.annotations?.untrustedContentHint) text = fenceUntrusted(text);
+        if (tool.annotations?.outputTrustHint === "untrusted") text = fenceUntrusted(text);
         return { content: [{ type: "text", text }] };
       } catch (e) {
         if (e instanceof ToolRefusal) return fail(e.code, neutralizeText(e.message), e.hint);
