@@ -8,8 +8,9 @@
  *      Default_Ignorable, braille blank) — enumerated lists have known bypasses;
  *      newlines survive via lookahead
  *   4. neutralize fence markers found inside the data — the fence is unforgeable
- * Apply to the ENTIRE output of any tool declaring untrustedContentHint, centrally,
- * so no tool can forget. MIT.
+ * Apply to the ENTIRE output of any tool declaring outputTrustHint: "untrusted",
+ * centrally, so no tool can forget. The hint only asks the agent to be careful; the
+ * fence is the part you control. MIT.
  */
 
 const EXOTIC_WHITESPACE = /[\t\f\v\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g;

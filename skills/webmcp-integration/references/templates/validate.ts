@@ -1,12 +1,15 @@
 /**
- * In-handler argument validation. The browser does NOT validate agent-supplied
- * arguments against your declared inputSchema before calling execute — the declared
- * schema is advertising; this is the actual check. Hand-rolled JSON-Schema subset
+ * In-handler argument validation. The spec (draft 2026-12-29) does NOT make the browser
+ * validate agent-supplied arguments against your declared inputSchema before calling
+ * execute — the declared schema is advertising; this is the actual check. (Chromium
+ * landed and reverted browser-side validation for window.toolManager tools on 2026-12-24;
+ * even once it sticks, document.modelContext tools and other browsers stay unvalidated.)
+ * Hand-rolled JSON-Schema subset
  * (type / properties / required / enum / min / max / minItems / items /
  * additionalProperties). Unknown keywords pass — a false rejection is worse than a miss.
  * Key lookups are own-property only: `key in obj` would treat inherited names
  * (constructor, toString, __proto__...) as declared and let them through.
- * Omitted input is validated as {} (spec: omitted executeTool() input == empty object).
+ * Omitted input is validated as {} (spec: omitted Tool.execute() input == empty object).
  * MIT.
  */
 
